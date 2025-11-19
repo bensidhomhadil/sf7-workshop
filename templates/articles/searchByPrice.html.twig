@@ -1,0 +1,27 @@
+{% extends 'base.html.twig' %}
+{% block title %}Recherche par Prix{% endblock %}
+{% block body %}
+<h1>Recherche par Prix</h1>
+{{ form_start(form) }}
+{{ form_row(form.minPrice) }}
+{{ form_row(form.maxPrice) }}
+<button type="submit" class="btn btn-success">Rechercher</button>
+{{ form_end(form) }}
+
+{% if articles %}
+<table class="table table-striped">
+    <thead><tr><th>Nom</th><th>Prix</th><th>Catégorie</th></tr></thead>
+    <tbody>
+    {% for article in articles %}
+        <tr>
+            <td>{{ article.nom }}</td>
+            <td>{{ article.prix }}</td>
+            <td>{{ article.category.titre }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>Aucun article trouvé</p>
+{% endif %}
+{% endblock %}

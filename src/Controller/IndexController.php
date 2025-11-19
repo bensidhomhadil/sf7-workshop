@@ -2,50 +2,153 @@
 namespace App\Controller;
 
 use App\Entity\Article;
+use App\Entity\Category;
+use App\Entity\PropertySearch;
+use App\Entity\CategorySearch;
+use App\Entity\PriceSearch;
+use App\Form\ArticleType;
+use App\Form\CategoryType;
+use App\Form\PropertySearchType;
+use App\Form\CategorySearchType;
+use App\Form\PriceSearchType;
 use App\Repository\ArticleRepository;
+use App\Repository\CategoryRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\Form\Extension\Core\Type\TextType;
-use Symfony\Component\Form\Extension\Core\Type\SubmitType;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Annotation\Route;
-use App\Form\ArticleType;
-use App\Entity\Category;
-use App\Form\CategoryType;
-
 
 #[Route('/')]
 class IndexController extends AbstractController
 {
-    #[Route('/category/newCat', name: 'new_category', methods: ['GET','POST'])]
-public function newCategory(Request $request, EntityManagerInterface $entityManager): Response
+    // ------------------ HOME ------------------
+ #[Route('/', name: 'article_list')]
+public function home(Request $request, ArticleRepository $repo): Response
 {
-    $category = new Category();
-    $form = $this->createForm(CategoryType::class, $category);
+    // Récupérer tous les articles
+    $articles = $repo->findAll();
 
+    // Créer le formulaire de recherche par nom
+    $propertySearch = new PropertySearch();
+    $form = $this->createForm(PropertySearchType::class, $propertySearch);
     $form->handleRequest($request);
+
+    // Filtrer si le formulaire est soumis
     if ($form->isSubmitted() && $form->isValid()) {
-        $entityManager->persist($category);
-        $entityManager->flush();
-        return $this->redirectToRoute('new_category');
+        $nom = $propertySearch->getNom();
+        $articles = $nom ? $repo->findBy(['nom' => $nom]) : $repo->findAll();
     }
 
-    return $this->render('articles/newCategory.html.twig', [
-        'form' => $form->createView()
+    // Passer la variable "form" à Twig
+    return $this->render('articles/index.html.twig', [
+        'articles' => $articles,
+        'form' => $form->createView(),  // <-- très important !
     ]);
 }
-    // Homepage : liste des articles
-    #[Route('/', name: 'article_list')]
-    public function home(ArticleRepository $repo): Response
+
+    // ------------------ Recherche par nom ------------------
+    #[Route('/search/nom', name: 'search_by_name')]
+    public function searchByName(Request $request, ArticleRepository $repo): Response
     {
-        $articles = $repo->findAll();
-        return $this->render('articles/index.html.twig', ['articles' => $articles]);
+        $articles = [];
+        $propertySearch = new PropertySearch();
+        $form = $this->createForm(PropertySearchType::class, $propertySearch);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            $nom = $propertySearch->getNom();
+            $articles = $nom ? $repo->findBy(['nom' => $nom]) : $repo->findAll();
+        }
+
+        return $this->render('articles/searchByName.html.twig', [
+            'form' => $form->createView(),
+            'articles' => $articles,
+        ]);
     }
 
-    // Détails d'un article
+    // ------------------ Recherche par catégorie ------------------
+    #[Route('/search/categorie', name: 'search_by_category')]
+    public function searchByCategory(Request $request, CategoryRepository $catRepo): Response
+    {
+        $articles = [];
+        $categorySearch = new CategorySearch();
+        $form = $this->createForm(CategorySearchType::class, $categorySearch);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            $category = $categorySearch->getCategory();
+            $articles = $category ? $category->getArticles() : [];
+        }
+
+        return $this->render('articles/searchByCategory.html.twig', [
+            'form' => $form->createView(),
+            'articles' => $articles,
+        ]);
+    }
+
+    // ------------------ Recherche par prix ------------------
+    #[Route('/search/prix', name: 'search_by_price')]
+    public function searchByPrice(Request $request, ArticleRepository $repo): Response
+    {
+        $articles = [];
+        $priceSearch = new PriceSearch();
+        $form = $this->createForm(PriceSearchType::class, $priceSearch);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            $articles = $repo->findByPriceRange(
+                $priceSearch->getMinPrice(),
+                $priceSearch->getMaxPrice()
+            );
+        }
+
+        return $this->render('articles/searchByPrice.html.twig', [
+            'form' => $form->createView(),
+            'articles' => $articles,
+        ]);
+    }
+
+    // ------------------ CRUD CATEGORIES ------------------
+    #[Route('/category/new', name: 'new_category', methods: ['GET','POST'])]
+    public function newCategory(Request $request, EntityManagerInterface $em): Response
+    {
+        $category = new Category();
+        $form = $this->createForm(CategoryType::class, $category);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            $em->persist($category);
+            $em->flush();
+            return $this->redirectToRoute('new_category');
+        }
+
+        return $this->render('articles/newCategory.html.twig', [
+            'form' => $form->createView()
+        ]);
+    }
+
+    // ------------------ CRUD ARTICLES ------------------
+    #[Route('/article/new', name: 'new_article', methods: ['GET','POST'])]
+    public function newArticle(Request $request, EntityManagerInterface $em): Response
+    {
+        $article = new Article();
+        $form = $this->createForm(ArticleType::class, $article);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            $em->persist($article);
+            $em->flush();
+            return $this->redirectToRoute('article_list');
+        }
+
+        return $this->render('articles/new.html.twig', [
+            'form' => $form->createView()
+        ]);
+    }
+
     #[Route('/article/{id}', name: 'article_show', requirements: ['id' => '\d+'])]
-    public function show(int $id, ArticleRepository $repo): Response
+    public function showArticle(int $id, ArticleRepository $repo): Response
     {
         $article = $repo->find($id);
         if (!$article) throw $this->createNotFoundException('Article non trouvé.');
@@ -53,67 +156,34 @@ public function newCategory(Request $request, EntityManagerInterface $entityMana
         return $this->render('articles/show.html.twig', ['article' => $article]);
     }
 
-    // Ajouter un nouvel article
-   #[Route('/article/new', name: 'new_article', methods: ['GET','POST'])]
-public function new(Request $request, EntityManagerInterface $entityManager): Response
-{
-    $article = new Article();
-    $form = $this->createForm(ArticleType::class, $article);
-
-    $form->handleRequest($request);
-    if ($form->isSubmitted() && $form->isValid()) {
-        $entityManager->persist($article);
-        $entityManager->flush();
-        return $this->redirectToRoute('article_list');
-    }
-
-    return $this->render('articles/new.html.twig', [
-        'form' => $form->createView()
-    ]);
-}
-
-#[Route('/article/edit/{id}', name: 'edit_article', methods: ['GET','POST'], requirements: ['id' => '\d+'])]
-public function edit(Request $request, int $id, EntityManagerInterface $entityManager, ArticleRepository $repo): Response
-{
-    $article = $repo->find($id);
-    if (!$article) throw $this->createNotFoundException('Article non trouvé.');
-
-    $form = $this->createForm(ArticleType::class, $article);
-
-    $form->handleRequest($request);
-    if ($form->isSubmitted() && $form->isValid()) {
-        $entityManager->flush();
-        return $this->redirectToRoute('article_list');
-    }
-
-    return $this->render('articles/edit.html.twig', [
-        'form' => $form->createView()
-    ]);
-}
-
-    // Supprimer un article
-    #[Route('/article/delete/{id}', name: 'delete_article', methods: ['GET'], requirements: ['id' => '\d+'])]
-    public function delete(int $id, EntityManagerInterface $entityManager, ArticleRepository $repo): Response
+    #[Route('/article/edit/{id}', name: 'edit_article', methods: ['GET','POST'], requirements: ['id' => '\d+'])]
+    public function editArticle(Request $request, int $id, EntityManagerInterface $em, ArticleRepository $repo): Response
     {
         $article = $repo->find($id);
         if (!$article) throw $this->createNotFoundException('Article non trouvé.');
 
-        $entityManager->remove($article);
-        $entityManager->flush();
-        return $this->redirectToRoute('article_list');
+        $form = $this->createForm(ArticleType::class, $article);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            $em->flush();
+            return $this->redirectToRoute('article_list');
+        }
+
+        return $this->render('articles/edit.html.twig', [
+            'form' => $form->createView()
+        ]);
     }
 
-    // Ajouter un article rapide (optionnel)
-    #[Route('/article/save', name: 'article_save')]
-    public function save(EntityManagerInterface $entityManager): Response
+    #[Route('/article/delete/{id}', name: 'delete_article', methods: ['GET'], requirements: ['id' => '\d+'])]
+    public function deleteArticle(int $id, EntityManagerInterface $em, ArticleRepository $repo): Response
     {
-        $article = new Article();
-        $article->setNom('Article 1');
-        $article->setPrix('1000');
+        $article = $repo->find($id);
+        if (!$article) throw $this->createNotFoundException('Article non trouvé.');
 
-        $entityManager->persist($article);
-        $entityManager->flush();
+        $em->remove($article);
+        $em->flush();
 
-        return new Response('Article enregistré avec ID '.$article->getId());
+        return $this->redirectToRoute('article_list');
     }
 }

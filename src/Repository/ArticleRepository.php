@@ -16,6 +16,23 @@ class ArticleRepository extends ServiceEntityRepository
         parent::__construct($registry, Article::class);
     }
 
+    public function findByPriceRange($minValue, $maxValue)
+{
+    $qb = $this->createQueryBuilder('a');
+
+    if ($minValue !== null) {
+        $qb->andWhere('a.prix >= :minVal')->setParameter('minVal', $minValue);
+    }
+    if ($maxValue !== null) {
+        $qb->andWhere('a.prix <= :maxVal')->setParameter('maxVal', $maxValue);
+    }
+
+    return $qb->orderBy('a.id', 'ASC')
+              ->getQuery()
+              ->getResult();
+}
+
+
     //    /**
     //     * @return Article[] Returns an array of Article objects
     //     */

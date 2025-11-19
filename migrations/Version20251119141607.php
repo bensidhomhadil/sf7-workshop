@@ -1,53 +1,54 @@
 <?php
+namespace App\Entity;
 
-declare(strict_types=1);
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
+use Doctrine\ORM\Mapping as ORM;
 
-namespace DoctrineMigrations;
-
-use Doctrine\DBAL\Schema\Schema;
-use Doctrine\Migrations\AbstractMigration;
-
-/**
- * Auto-generated Migration: Please modify to your needs!
- */
-final class Version20251119141607 extends AbstractMigration
+#[ORM\Entity(repositoryClass: "App\Repository\CategoryRepository")]
+class Category
 {
-    public function getDescription(): string
+    #[ORM\Id]
+    #[ORM\GeneratedValue]
+    #[ORM\Column(type:"integer")]
+    private ?int $id = null;
+
+    #[ORM\Column(type:"string", length:255)]
+    private ?string $titre = null;
+
+    #[ORM\OneToMany(targetEntity: Article::class, mappedBy: "category")]
+    private Collection $articles;
+
+    public function __construct()
     {
-        return '';
+        $this->articles = new ArrayCollection();
     }
 
-    public function up(Schema $schema): void
-{
-    // Create the Category table
-    $this->addSql('CREATE TABLE category (
-        id INT AUTO_INCREMENT NOT NULL,
-        titre VARCHAR(255) NOT NULL,
-        description LONGTEXT DEFAULT NULL,
-        PRIMARY KEY(id)
-    ) DEFAULT CHARACTER SET utf8mb4 COLLATE `utf8mb4_unicode_ci` ENGINE = InnoDB');
+    public function getId(): ?int { return $this->id; }
+    public function getTitre(): ?string { return $this->titre; }
+    public function setTitre(string $titre): self { $this->titre = $titre; return $this; }
 
-    // Add the category_id column to the existing article table
-    $this->addSql('ALTER TABLE article ADD category_id INT NOT NULL');
+    /**
+     * @return Collection|Article[]
+     */
+    public function getArticles(): Collection { return $this->articles; }
 
-    // Add foreign key constraint
-    $this->addSql('ALTER TABLE article ADD CONSTRAINT FK_23A0E6612469DE2 FOREIGN KEY (category_id) REFERENCES category (id)');
-    $this->addSql('CREATE INDEX IDX_23A0E6612469DE2 ON article (category_id)');
-}
+    public function addArticle(Article $article): self
+    {
+        if (!$this->articles->contains($article)) {
+            $this->articles[] = $article;
+            $article->setCategory($this);
+        }
+        return $this;
+    }
 
-public function down(Schema $schema): void
-{
-    // Remove foreign key first
-    $this->addSql('ALTER TABLE article DROP FOREIGN KEY FK_23A0E6612469DE2');
-
-    // Drop the index
-    $this->addSql('DROP INDEX IDX_23A0E6612469DE2 ON article');
-
-    // Drop the category_id column
-    $this->addSql('ALTER TABLE article DROP category_id');
-
-    // Drop the Category table
-    $this->addSql('DROP TABLE category');
-}
-
+    public function removeArticle(Article $article): self
+    {
+        if ($this->articles->removeElement($article)) {
+            if ($article->getCategory() === $this) {
+                $article->setCategory(null);
+            }
+        }
+        return $this;
+    }
 }
