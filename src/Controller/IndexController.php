@@ -11,10 +11,30 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Annotation\Route;
 use App\Form\ArticleType;
+use App\Entity\Category;
+use App\Form\CategoryType;
+
 
 #[Route('/')]
 class IndexController extends AbstractController
 {
+    #[Route('/category/newCat', name: 'new_category', methods: ['GET','POST'])]
+public function newCategory(Request $request, EntityManagerInterface $entityManager): Response
+{
+    $category = new Category();
+    $form = $this->createForm(CategoryType::class, $category);
+
+    $form->handleRequest($request);
+    if ($form->isSubmitted() && $form->isValid()) {
+        $entityManager->persist($category);
+        $entityManager->flush();
+        return $this->redirectToRoute('new_category');
+    }
+
+    return $this->render('articles/newCategory.html.twig', [
+        'form' => $form->createView()
+    ]);
+}
     // Homepage : liste des articles
     #[Route('/', name: 'article_list')]
     public function home(ArticleRepository $repo): Response
