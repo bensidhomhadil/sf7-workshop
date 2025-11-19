@@ -10,6 +10,7 @@ use Symfony\Component\Form\Extension\Core\Type\SubmitType;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Annotation\Route;
+use App\Form\ArticleType;
 
 #[Route('/')]
 class IndexController extends AbstractController
@@ -33,47 +34,42 @@ class IndexController extends AbstractController
     }
 
     // Ajouter un nouvel article
-    #[Route('/article/new', name: 'new_article', methods: ['GET','POST'])]
-    public function new(Request $request, EntityManagerInterface $entityManager): Response
-    {
-        $article = new Article();
-        $form = $this->createFormBuilder($article)
-            ->add('nom', TextType::class)
-            ->add('prix', TextType::class)
-            ->add('save', SubmitType::class, ['label' => 'Créer'])
-            ->getForm();
+   #[Route('/article/new', name: 'new_article', methods: ['GET','POST'])]
+public function new(Request $request, EntityManagerInterface $entityManager): Response
+{
+    $article = new Article();
+    $form = $this->createForm(ArticleType::class, $article);
 
-        $form->handleRequest($request);
-        if ($form->isSubmitted() && $form->isValid()) {
-            $entityManager->persist($article);
-            $entityManager->flush();
-            return $this->redirectToRoute('article_list');
-        }
-
-        return $this->render('articles/new.html.twig', ['form' => $form->createView()]);
+    $form->handleRequest($request);
+    if ($form->isSubmitted() && $form->isValid()) {
+        $entityManager->persist($article);
+        $entityManager->flush();
+        return $this->redirectToRoute('article_list');
     }
 
-    // Modifier un article
-    #[Route('/article/edit/{id}', name: 'edit_article', methods: ['GET','POST'], requirements: ['id' => '\d+'])]
-    public function edit(Request $request, int $id, EntityManagerInterface $entityManager, ArticleRepository $repo): Response
-    {
-        $article = $repo->find($id);
-        if (!$article) throw $this->createNotFoundException('Article non trouvé.');
+    return $this->render('articles/new.html.twig', [
+        'form' => $form->createView()
+    ]);
+}
 
-        $form = $this->createFormBuilder($article)
-            ->add('nom', TextType::class)
-            ->add('prix', TextType::class)
-            ->add('save', SubmitType::class, ['label' => 'Modifier'])
-            ->getForm();
+#[Route('/article/edit/{id}', name: 'edit_article', methods: ['GET','POST'], requirements: ['id' => '\d+'])]
+public function edit(Request $request, int $id, EntityManagerInterface $entityManager, ArticleRepository $repo): Response
+{
+    $article = $repo->find($id);
+    if (!$article) throw $this->createNotFoundException('Article non trouvé.');
 
-        $form->handleRequest($request);
-        if ($form->isSubmitted() && $form->isValid()) {
-            $entityManager->flush();
-            return $this->redirectToRoute('article_list');
-        }
+    $form = $this->createForm(ArticleType::class, $article);
 
-        return $this->render('articles/edit.html.twig', ['form' => $form->createView()]);
+    $form->handleRequest($request);
+    if ($form->isSubmitted() && $form->isValid()) {
+        $entityManager->flush();
+        return $this->redirectToRoute('article_list');
     }
+
+    return $this->render('articles/edit.html.twig', [
+        'form' => $form->createView()
+    ]);
+}
 
     // Supprimer un article
     #[Route('/article/delete/{id}', name: 'delete_article', methods: ['GET'], requirements: ['id' => '\d+'])]
